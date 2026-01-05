@@ -49,6 +49,12 @@ async fn main() -> Result<()> {
                         .long("loans")
                         .help("List all your loans")
                 )
+                .arg(
+                    Arg::new("pro")
+                        .long("pro")
+                        .help("List your professional/business accounts (switches identity first)")
+                        .action(clap::ArgAction::SetTrue)
+                )
         )
         .subcommand(
             Command::new("config")

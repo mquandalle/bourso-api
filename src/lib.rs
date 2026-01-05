@@ -211,7 +211,22 @@ pub async fn parse_matches(matches: ArgMatches) -> Result<()> {
 
     match matches.subcommand() {
         Some(("accounts", sub_matches)) => {
-            if sub_matches.contains_id("bank") {
+            let is_pro = sub_matches.get_flag("pro");
+
+            if is_pro {
+                info!("Fetching professional accounts (switching identity)...");
+                if sub_matches.contains_id("bank") && sub_matches.value_source("bank").is_some() {
+                    accounts = web_client.get_pro_accounts(Some(AccountKind::Banking)).await?;
+                } else if sub_matches.contains_id("saving") && sub_matches.value_source("saving").is_some() {
+                    accounts = web_client.get_pro_accounts(Some(AccountKind::Savings)).await?;
+                } else if sub_matches.contains_id("trading") && sub_matches.value_source("trading").is_some() {
+                    accounts = web_client.get_pro_accounts(Some(AccountKind::Trading)).await?;
+                } else if sub_matches.contains_id("loans") && sub_matches.value_source("loans").is_some() {
+                    accounts = web_client.get_pro_accounts(Some(AccountKind::Loans)).await?;
+                } else {
+                    accounts = web_client.get_pro_accounts(None).await?;
+                }
+            } else if sub_matches.contains_id("bank") {
                 accounts = web_client.get_accounts(Some(AccountKind::Banking)).await?;
             } else if sub_matches.contains_id("saving") {
                 accounts = web_client.get_accounts(Some(AccountKind::Savings)).await?;

@@ -12,16 +12,66 @@ use regex::Regex;
 use tracing::debug;
 
 impl BoursoWebClient {
+    /// Switch to a different identity (personal/pro) using the identity hash.
+    async fn switch_identity(&self, identity_hash: &str) -> Result<()> {
+        self.client
+            .get(format!("{BASE_URL}/connexion/changer-identite/{identity_hash}"))
+            .headers(self.get_headers())
+            .send()
+            .await?;
+        Ok(())
+    }
+
+    /// Get the identity switch hash for pro accounts from the main page.
+    async fn get_pro_identity_hash(&self) -> Result<Option<String>> {
+        let res = self
+            .client
+            .get(format!("{BASE_URL}/"))
+            .headers(self.get_headers())
+            .send()
+            .await?
+            .text()
+            .await?;
+
+        // Look for identity switch links in the dropdown
+        let re = Regex::new(r#"changer-identite/([a-f0-9]{64})"#)?;
+
+        // Return the first identity hash found (the one to switch to)
+        if let Some(caps) = re.captures(&res) {
+            return Ok(Some(caps.get(1).unwrap().as_str().to_string()));
+        }
+
+        Ok(None)
+    }
+
     /// Get the accounts list.
     ///
     /// # Arguments
     ///
     /// * `kind` - The type of accounts to retrieve. If `None`, all accounts are retrieved.
+    /// * `pro` - If `true`, switch to pro identity first to get pro accounts.
     ///
     /// # Returns
     ///
     /// The accounts list as a vector of `Account`.
     pub async fn get_accounts(&self, kind: Option<AccountKind>) -> Result<Vec<Account>> {
+        self.get_accounts_internal(kind, false).await
+    }
+
+    /// Get the pro accounts list by switching identity first.
+    pub async fn get_pro_accounts(&self, kind: Option<AccountKind>) -> Result<Vec<Account>> {
+        // First, get the pro identity hash
+        if let Some(hash) = self.get_pro_identity_hash().await? {
+            debug!("Switching to pro identity: {}", hash);
+            self.switch_identity(&hash).await?;
+        } else {
+            debug!("No pro identity found, using current identity");
+        }
+
+        self.get_accounts_internal(kind, true).await
+    }
+
+    async fn get_accounts_internal(&self, kind: Option<AccountKind>, _is_pro: bool) -> Result<Vec<Account>> {
         let res = self
             .client
             .get(format!(
